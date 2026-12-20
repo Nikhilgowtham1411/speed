@@ -3,6 +3,8 @@ package com.nikhil.speed
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -125,6 +127,11 @@ class MainActivity : Activity() {
             }
         }
 
+        // Protected
+        val pr = section("Protected apps (never closed)")
+        note(pr, "These apps are skipped by Boost, so WhatsApp/Telegram etc. notifications keep coming. Boost only closes background processes; push notifications still wake apps normally.")
+        btn(pr, "Choose protected apps") { pickProtected() }
+
         // Game
         val gm = section("Game boost (lag fix)")
         note(gm, "Closes all background apps, then opens your game with max free RAM.")
@@ -147,6 +154,10 @@ class MainActivity : Activity() {
         btn(qf, "Free up storage") { openFirst(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS) }
         btn(qf, "Clear app cache (pick slow app)") { openFirst(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS, Settings.ACTION_SETTINGS) }
         btn(qf, "Battery optimization list") { openFirst(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, Settings.ACTION_SETTINGS) }
+
+        val un = section("Unused apps (free storage)")
+        note(un, "Shows apps you have not opened in 30+ days. Tap one to uninstall.")
+        btn(un, "Find unused apps") { findUnused() }
 
         val tips = section("If apps open slow / white screen")
         note(tips, "1. Keep at least 3 GB free storage; low storage is the #1 cause.\n" +
@@ -252,6 +263,56 @@ class MainActivity : Activity() {
                 }
                 .setNegativeButton("Close", null).show()
         }
+    }
+
+    private fun pickProtected() {
+        val apps = launchables()
+        val cur = Booster.protectedSet(this).toMutableSet()
+        val checked = BooleanArray(apps.size) { apps[it].second in cur }
+        AlertDialog.Builder(this).setTitle("Protected apps")
+            .setMultiChoiceItems(apps.map { it.first }.toTypedArray(), checked) { _, w, on ->
+                if (on) cur.add(apps[w].second) else cur.remove(apps[w].second)
+            }
+            .setPositiveButton("Save") { _, _ ->
+                getSharedPreferences("p", 0).edit().putStringSet("prot", HashSet(cur)).apply()
+                Toast.makeText(this, "Saved ${cur.size} protected apps", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        val ao = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        @Suppress("DEPRECATION")
+        val m = ao.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)
+        return m == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun findUnused() {
+        if (!hasUsageAccess()) {
+            AlertDialog.Builder(this).setTitle("Usage access needed")
+                .setMessage("Turn on usage access for Speed Booster so it can see which apps you do not use.")
+                .setPositiveButton("Open settings") { _, _ ->
+                    openFirst(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                }.setNegativeButton("Cancel", null).show()
+            return
+        }
+        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+        val stats = usm.queryAndAggregateUsageStats(now - 90L * 86400000, now)
+        val cutoff = now - 30L * 86400000
+        val prot = Booster.protectedSet(this)
+        val list = launchables().filter { (_, pkg) ->
+            val ai = try { packageManager.getApplicationInfo(pkg, 0) } catch (e: Exception) { return@filter false }
+            val system = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            !system && pkg !in prot && (stats[pkg]?.lastTimeUsed ?: 0L) < cutoff
+        }
+        if (list.isEmpty()) {
+            Toast.makeText(this, "No unused apps found", Toast.LENGTH_LONG).show(); return
+        }
+        AlertDialog.Builder(this).setTitle("Unused 30+ days (tap to uninstall)")
+            .setItems(list.map { it.first }.toTypedArray()) { _, w ->
+                startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${list[w].second}")))
+            }.setNegativeButton("Close", null).show()
     }
 
     private fun openFirst(vararg actions: String) {
