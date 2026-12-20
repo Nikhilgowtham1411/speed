@@ -165,6 +165,27 @@ class HomeActivity : Activity() {
             .setCancelable(false).show()
     }
 
+    private fun exitHome() {
+        val homes = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+        ).filter { it.activityInfo.packageName != packageName }
+        if (homes.isEmpty()) {
+            Toast.makeText(this, "No other launcher found", Toast.LENGTH_LONG).show(); return
+        }
+        AlertDialog.Builder(this).setTitle("Open which launcher?")
+            .setItems(homes.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, w ->
+                val ai = homes[w].activityInfo
+                val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setClassName(ai.packageName, ai.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                Toast.makeText(this, "To switch for good: Settings > Default home app", Toast.LENGTH_LONG).show()
+            }
+            .setNeutralButton("Change default home") { _, _ ->
+                try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } catch (_: Exception) {}
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private fun settings() {
         val blk = Store.blockOthers(this)
         val kill = Store.killOnScreenOff(this)
@@ -173,7 +194,8 @@ class HomeActivity : Activity() {
             "Notification access (needed to block)",
             "Block notifications from other apps: " + if (blk) "ON" else "OFF",
             "Close other apps when screen off: " + if (kill) "ON" else "OFF",
-            "Make Focus Home the default home"
+            "Make Focus Home the default home",
+            "Exit Focus Home (open normal launcher)"
         )
         AlertDialog.Builder(this).setTitle("Settings").setItems(labels) { _, w ->
             when (w) {
@@ -181,6 +203,7 @@ class HomeActivity : Activity() {
                 1 -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 2 -> Store.setBlockOthers(this, !blk)
                 3 -> Store.setKillOnScreenOff(this, !kill)
+                5 -> exitHome()
                 4 -> try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } catch (_: Exception) {
                     Toast.makeText(this, "Press Home button and choose Focus Home > Always", Toast.LENGTH_LONG).show()
                 }
