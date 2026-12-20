@@ -18,9 +18,9 @@ jobs:
         with:
           gradle-version: 8.9
       - run: gradle assembleRelease --no-daemon
-      - run: cp app/build/outputs/apk/release/app-release.apk SpeedBooster.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk FocusHome.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0-${{ github.run_number }}
-          name: Speed Booster v1.0 (build ${{ github.run_number }})
-          files: SpeedBooster.apk
+          tag_name: v2.0-${{ github.run_number }}
+          name: Focus Home v2.0 (build ${{ github.run_number }})
+          files: FocusHome.apk

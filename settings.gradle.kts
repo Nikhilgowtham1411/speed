@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "SpeedBooster"
+rootProject.name = "FocusHome"
 include(":app")

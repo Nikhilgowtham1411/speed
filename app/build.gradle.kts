@@ -6,11 +6,11 @@ android {
     namespace = "com.nikhil.speed"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.nikhil.speed"
+        applicationId = "com.nikhil.focus"
         minSdk = 26
         targetSdk = 33
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
     buildTypes {
         release {
