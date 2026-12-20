@@ -111,14 +111,14 @@ class MainActivity : Activity() {
         val ab = section("Auto boost")
         val sw = Switch(this).apply {
             text = "Keep RAM free automatically"; setTextColor(Color.WHITE)
-            isChecked = getSharedPreferences("p", 0).getBoolean("auto", false)
+            isChecked = getSharedPreferences("p", 0).getBoolean("auto", true)
             setOnCheckedChangeListener { _, on ->
                 getSharedPreferences("p", 0).edit().putBoolean("auto", on).apply()
                 if (on) startAuto() else stopService(Intent(this@MainActivity, BoostService::class.java))
             }
         }
         ab.addView(sw)
-        note(ab, "Every minute it checks RAM. If free RAM is under 25%, background apps are closed. Helps the white/loading screen on low RAM phones.")
+        note(ab, "Always ON (also after restart). Every minute it checks RAM and closes background apps if free RAM is under 30%. Also cleans when screen turns off. Helps white/loading screen on low RAM phones.")
         btn(ab, "Allow unrestricted battery (keeps it alive)") {
             try {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -167,6 +167,7 @@ class MainActivity : Activity() {
             "5. Touch lag/ghost touch: remove thick screen guard, clean the screen, restart, and reset 'Pointer speed' to the middle. If it still happens, it can be a hardware touch issue.")
 
         refresh()
+        if (getSharedPreferences("p", 0).getBoolean("auto", true)) startAuto()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
